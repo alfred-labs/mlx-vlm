@@ -48,3 +48,9 @@ dependencies = {file = ["requirements.txt"]}
 ui = ["gradio>=5.19.0"]
 cuda = ["mlx-cuda"]
 cpu = ["mlx-cpu"]
+# Removed from core requirements.txt in alfred-labs/mlx-vlm fork (slim branch).
+# Re-install via `pip install mlx-vlm[eval]` etc. when needed.
+eval = ["datasets>=2.19.1"]
+video = ["opencv-python>=4.12.0.88"]
+lora = ["datasets>=2.19.1"]
+full = ["mlx-vlm[ui,eval,video,lora]"]
