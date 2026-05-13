@@ -2296,8 +2296,15 @@ class GenerationBatch:
         self._num_tokens = [0] * len(uids)
         self.compute_logprobs = True
         self.top_logprobs_k = top_logprobs_k
-        self.logits_processors = logits_processors or []
+        self.logits_processors = list(logits_processors or [])
         self.token_context = [list(ctx) for ctx in (token_context or [])]
+        # Keep parallel lists in lockstep with uids. Callers may pass
+        # undersized lists (or None) when a request has no logits processor;
+        # pad here so a later extend() preserves alignment.
+        while len(self.logits_processors) < len(uids):
+            self.logits_processors.append(None)
+        while len(self.token_context) < len(uids):
+            self.token_context.append([])
 
         self._current_tokens = None
         self._current_lps = None
@@ -2330,8 +2337,11 @@ class GenerationBatch:
 
         if self.logits_processors and any(self.logits_processors):
             last_tokens = inputs.tolist()
-            if not self.token_context:
-                self.token_context = [[] for _ in self.uids]
+            # Defensive: ensure token_context matches the current batch
+            # size. extend() can grow self.uids without growing token_context
+            # when the merged batch had no logits processors of its own.
+            while len(self.token_context) < len(self.uids):
+                self.token_context.append([])
             for i, token in enumerate(last_tokens):
                 self.token_context[i].append(token)
 
@@ -2406,6 +2416,12 @@ class GenerationBatch:
         self._num_tokens.extend(other._num_tokens)
         self.token_context.extend(other.token_context)
         self.logits_processors.extend(other.logits_processors)
+        # When the extending batch lacks per-slot bookkeeping (no logits
+        # processors), pad so the parallel lists stay aligned with uids.
+        while len(self.token_context) < len(self.uids):
+            self.token_context.append([])
+        while len(self.logits_processors) < len(self.uids):
+            self.logits_processors.append(None)
 
         if self._current_tokens is None:
             self._current_tokens = other._current_tokens
